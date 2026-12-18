@@ -29,6 +29,7 @@
       <a class="nav-item active" href="#helicopter-section" data-view="helicopter"><span class="nav-icon">▦</span> Capaian semua toko</a>
       <a class="nav-item" href="#task-heading" data-view="tasks"><span class="nav-icon">☷</span> Daftar tugas</a>
       <a class="nav-item" href="#approval-section" data-view="approval"><span class="nav-icon">✓</span> Approval</a>
+      <a class="nav-item" href="#user-section" data-view="users" id="users-nav" hidden><span class="nav-icon">♙</span> Akun toko</a>
       <div class="side-bottom"><div class="help-card"><div class="help-icon">✦</div><strong>Ringkas dan jelas</strong><p>Pantau semua tugas di toko sesuai akses Anda.</p></div><div class="profile"><div class="avatar">A</div><div><strong id="profile-name">Pengguna</strong><span id="profile-role">Akses toko</span></div><button class="more" id="sign-out" aria-label="Keluar" title="Keluar">↪</button></div></div>
     </aside>
 
@@ -56,6 +57,12 @@
         <div class="table-footer"><span id="approval-count">0 pengajuan</span><span>Approval dari toko</span></div>
       </section>
 
+      <section class="task-panel users-panel" id="user-section" hidden>
+        <div class="panel-heading"><div><div class="eyebrow muted">KHUSUS SUPERADMIN</div><h2>Akun login toko</h2><p>Buat akun dan atur ulang sandi. Sandi yang sudah tersimpan tidak ditampilkan.</p></div><button class="outline-button" id="users-refresh">↻ <span>Segarkan</span></button></div>
+        <div class="table-wrap"><table><thead><tr><th>KODE SITE</th><th>NAMA TOKO</th><th>EMAIL LOGIN</th><th>AKSES</th><th>KELOLA</th></tr></thead><tbody id="user-rows"></tbody></table></div>
+        <div class="table-footer"><span id="user-account-count">0 akun</span><span>Hanya SUPERADMIN yang dapat mengelola akses</span></div>
+      </section>
+
       <section class="task-panel task-details-panel" id="task-section" hidden>
         <div class="panel-heading"><div><div class="eyebrow muted">DAFTAR TUGAS</div><h2 id="task-heading">Tugas aktif</h2><p>Pilih tugas untuk melihat progres setiap toko.</p></div><div class="panel-tools"><button class="outline-button" id="refresh-button">↻ <span>Segarkan</span></button><button class="mobile-new" id="mobile-new">＋ Tugas</button></div></div>
         <div class="task-tabs" id="task-tabs"></div>
@@ -70,6 +77,7 @@
   </div>
   <dialog id="task-dialog"><form id="task-form" method="dialog"><div class="dialog-head"><div><div class="eyebrow muted">TUGAS BARU</div><h2>Buat tugas</h2></div><button class="close-button" type="button" id="close-dialog">×</button></div><label class="field-label" for="task-name">Nama tugas</label><input class="text-input" id="task-name" placeholder="Contoh: Pasang materi promo bulan ini" maxlength="100" required /><p class="field-hint">Tugas ini akan muncul untuk semua 15 toko dengan status “Belum dimulai”.</p><div class="dialog-actions"><button class="outline-button" type="button" id="cancel-dialog">Batal</button><button class="primary-button" type="submit">Buat tugas</button></div></form></dialog>
   <dialog id="approval-dialog"><form id="approval-form" method="dialog"><div class="dialog-head"><div><div class="eyebrow muted">PENGAJUAN TOKO</div><h2>Catat pengajuan</h2></div><button class="close-button" type="button" id="close-approval">×</button></div><label class="field-label" for="approval-direction">Jenis catatan</label><select class="text-input" id="approval-direction"><option value="Masuk">Pengajuan dari toko</option><option value="Diberikan">Approval yang saya berikan</option></select><label class="field-label spaced" for="approval-store">Toko</label><input class="text-input" id="approval-store" placeholder="Nama toko / site" required /><label class="field-label spaced" for="approval-requester">Nama pengaju / penerima</label><input class="text-input" id="approval-requester" placeholder="Nama orang terkait" required /><label class="field-label spaced" for="approval-detail">Ringkasan</label><textarea class="text-input" id="approval-detail" rows="3" placeholder="Contoh: Mohon approval BA..." required></textarea><label class="field-label spaced" for="approval-link">Link dokumen (opsional)</label><input class="text-input" id="approval-link" type="url" placeholder="https://..." /><div class="dialog-actions"><button class="outline-button" type="button" id="cancel-approval">Batal</button><button class="primary-button" type="submit">Simpan catatan</button></div></form></dialog>
+  <dialog id="site-user-dialog"><form id="site-user-form" method="dialog"><div class="dialog-head"><div><div class="eyebrow muted">AKUN AKSES TOKO</div><h2 id="site-user-dialog-title">Buat login toko</h2></div><button class="close-button" type="button" id="close-site-user">×</button></div><label class="field-label" for="site-user-select">Toko</label><select class="text-input" id="site-user-select" required></select><label class="field-label spaced" for="site-user-password">Kata sandi awal / baru</label><input class="text-input" id="site-user-password" type="password" autocomplete="new-password" minlength="10" required /><p class="field-hint">Gunakan minimal 10 karakter. Sandi hanya dipakai saat pembuatan atau pengaturan ulang dan tidak disimpan di dashboard.</p><p class="access-error" id="site-user-error" aria-live="polite"></p><div class="dialog-actions"><button class="outline-button" type="button" id="cancel-site-user">Batal</button><button class="primary-button" type="submit" id="save-site-user">Buat akun</button></div></form></dialog>
   <div class="toast" id="toast" role="status"></div>
   <script src="config.js"></script><script src="app.js"></script>
 </body>

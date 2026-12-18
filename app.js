@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
   let tasks = [];
   let stores = [];
+  let managedProfiles = [];
   let selectedTask = null;
   let activeFilter = 'Semua';
   let approvalFilter = 'Semua';
@@ -51,6 +52,19 @@
     $('matrix-empty').hidden = tasks.length > 0;
     $('matrix-count').textContent = `${tasks.length} tugas · ${orderedStores.length} toko`;
   }
+  function renderUserManagement() {
+    if (currentProfile?.role !== 'SUPERADMIN') return;
+    const orderedStores = [...stores].sort((a, b) => Number(a.site_code) - Number(b.site_code));
+    $('user-rows').innerHTML = orderedStores.map((store) => {
+      const account = managedProfiles.find((profile) => profile.site_code === store.site_code && profile.role === 'STORE');
+      const email = account?.email || `site-${store.site_code}@pantautoko.invalid`;
+      const actions = !account
+        ? `<button class="outline-button" data-user-action="create" data-site="${escapeHtml(store.site_code)}">＋ Buat login</button>`
+        : `<div class="user-actions"><button class="outline-button" data-user-action="password" data-user="${escapeHtml(account.user_id)}">Atur sandi</button><button class="outline-button" data-user-action="suspend" data-user="${escapeHtml(account.user_id)}">${account.suspended_at ? 'Aktifkan' : 'Suspend'}</button><button class="outline-button danger-button" data-user-action="delete" data-user="${escapeHtml(account.user_id)}">Hapus</button></div>`;
+      return `<tr><td>${escapeHtml(store.site_code)}</td><td>${escapeHtml(store.name)}</td><td>${escapeHtml(email)}</td><td><span class="account-state ${!account ? 'missing' : account.suspended_at ? 'suspended' : 'active'}">${!account ? 'Belum dibuat' : account.suspended_at ? 'Ditangguhkan' : 'Aktif'}</span></td><td>${actions}</td></tr>`;
+    }).join('');
+    $('user-account-count').textContent = `${managedProfiles.filter((profile) => profile.role === 'STORE').length} dari ${orderedStores.length} akun toko terdaftar`;
+  }
   function render() {
     const assignments = allAssignments();
     const all = tasks.flatMap((t) => t.assignments || []);
@@ -73,7 +87,7 @@
     $('store-rows').querySelectorAll('[data-assignment]').forEach((select) => select.addEventListener('change', () => updateStatus(select.dataset.assignment, select.value)));
     $('showing-count').textContent = `Menampilkan ${filtered.length} dari ${scopedCurrentAssignments.length} toko yang dapat dikelola`;
     document.querySelectorAll('.filter').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
-    renderMatrix(); renderApprovals();
+    renderMatrix(); renderApprovals(); renderUserManagement();
   }
   function renderApprovals() {
     const filtered = approvals.filter((a) => (approvalFilter === 'Semua' || a.status === approvalFilter) && (approvalDirection === 'Semua' || (a.direction || 'Masuk') === approvalDirection) && `${a.store_name} ${a.requester_name} ${a.request_detail}`.toLowerCase().includes(approvalSearch));
@@ -86,13 +100,18 @@
   async function loadData() {
     if (!db || !currentProfile) return;
     try {
-      const [{ data: storeRows, error: storeError }, { data: taskRows, error: taskError }, { data: approvalRows, error: approvalError }] = await Promise.all([db.from('stores').select('*').order('site_code'), db.from('tasks').select('*').order('created_at', { ascending: false }), db.from('approvals').select('*').order('requested_at', { ascending: false })]);
+      const profilesQuery = currentProfile.role === 'SUPERADMIN'
+        ? db.from('profiles').select('user_id, email, site_code, role, suspended_at').eq('role', 'STORE')
+        : Promise.resolve({ data: [], error: null });
+      const [{ data: storeRows, error: storeError }, { data: taskRows, error: taskError }, { data: approvalRows, error: approvalError }, { data: profileRows, error: profileError }] = await Promise.all([db.from('stores').select('*').order('site_code'), db.from('tasks').select('*').order('created_at', { ascending: false }), db.from('approvals').select('*').order('requested_at', { ascending: false }), profilesQuery]);
       if (storeError) throw storeError; if (taskError) throw taskError;
       if (approvalError) throw approvalError;
+      if (profileError) throw profileError;
       if (!storeRows.length) throw new Error('Data toko belum tersedia. Periksa pengaturan database Supabase.');
       const { data: assignments, error: assignmentError } = taskRows.length ? await db.from('task_assignments').select('*, store:stores(*)').in('task_id', taskRows.map((task) => task.id)) : { data: [], error: null };
       if (assignmentError) throw assignmentError;
       stores = storeRows || [];
+      managedProfiles = profileRows || [];
       tasks = taskRows.map((task) => ({ ...task, assignments: (assignments || []).filter((a) => a.task_id === task.id) }));
       approvals = approvalRows || []; selectedTask = tasks[0] || null; render();
     } catch (error) { showToast(`Gagal memuat data: ${error.message}`); }
@@ -134,6 +153,30 @@
     renderApprovals(); showToast('Pengajuan berhasil dicatat.');
   }
   function openDialog() { $('task-dialog').showModal(); $('task-name').focus(); }
+  let userDialogMode = 'create';
+  let userDialogTarget = '';
+  function openSiteUserDialog(siteCode, mode) {
+    if (currentProfile?.role !== 'SUPERADMIN') return;
+    userDialogMode = mode; userDialogTarget = '';
+    const account = mode === 'password' ? managedProfiles.find((profile) => profile.user_id === siteCode) : null;
+    const availableStores = mode === 'create'
+      ? stores.filter((store) => !managedProfiles.some((profile) => profile.site_code === store.site_code && profile.role === 'STORE'))
+      : stores.filter((store) => store.site_code === account?.site_code);
+    $('site-user-select').innerHTML = availableStores.map((store) => `<option value="${escapeHtml(store.site_code)}">${escapeHtml(store.site_code)} · ${escapeHtml(store.name)}</option>`).join('');
+    $('site-user-select').disabled = mode === 'password';
+    if (mode === 'create' && siteCode) $('site-user-select').value = siteCode;
+    if (mode === 'password' && account) userDialogTarget = account.user_id;
+    $('site-user-dialog-title').textContent = mode === 'create' ? 'Buat login toko' : 'Atur ulang kata sandi';
+    $('save-site-user').textContent = mode === 'create' ? 'Buat akun' : 'Simpan kata sandi';
+    $('site-user-password').value = ''; $('site-user-error').textContent = '';
+    $('site-user-dialog').showModal(); $('site-user-password').focus();
+  }
+  async function callUserManager(body) {
+    if (currentProfile?.role !== 'SUPERADMIN') return showToast('Menu ini hanya untuk SUPERADMIN.');
+    const { error } = await db.functions.invoke('manage-site-user', { body });
+    if (error) throw error;
+    await loadData();
+  }
 
   function openDashboard() {
     $('access-gate').hidden = true;
@@ -146,6 +189,7 @@
     if (profileError || !profileData) { await db.auth.signOut(); $('access-error').textContent = 'Akun belum memiliki profil akses. Siapkan akun di Supabase terlebih dahulu.'; return; }
     currentProfile = profileData;
     const isAdmin = currentProfile.role === 'SUPERADMIN';
+    $('users-nav').hidden = !isAdmin;
     $('approval-direction').value = isAdmin ? 'Diberikan' : 'Masuk';
     $('approval-direction').disabled = !isAdmin;
     $('profile-name').textContent = isAdmin ? 'SUPERADMIN' : (currentProfile.store?.name || currentProfile.site_code);
@@ -167,7 +211,7 @@
     if (error) { $('access-error').textContent = 'ID/kata sandi salah atau akun belum disiapkan di Supabase.'; return; }
     await finishLogin(data.user);
   });
-  $('sign-out').addEventListener('click', async () => { if (db) await db.auth.signOut(); currentProfile = null; tasks = []; stores = []; approvals = []; $('app-shell').hidden = true; $('access-gate').hidden = false; $('site-code-input').value = ''; $('site-password').value = ''; });
+  $('sign-out').addEventListener('click', async () => { if (db) await db.auth.signOut(); currentProfile = null; tasks = []; stores = []; managedProfiles = []; approvals = []; $('users-nav').hidden = true; $('app-shell').hidden = true; $('access-gate').hidden = false; $('site-code-input').value = ''; $('site-password').value = ''; });
   $('new-task').addEventListener('click', openDialog); $('mobile-new').addEventListener('click', openDialog); $('empty-create').addEventListener('click', openDialog);
   $('close-dialog').addEventListener('click', () => $('task-dialog').close()); $('cancel-dialog').addEventListener('click', () => $('task-dialog').close());
   $('task-form').addEventListener('submit', async (event) => { event.preventDefault(); const name = $('task-name').value.trim(); if (!name) return; await addTask(name); $('task-form').reset(); $('task-dialog').close(); });
@@ -175,6 +219,38 @@
   $('search').addEventListener('input', (event) => { searchText = event.target.value.trim().toLowerCase(); render(); });
   $('refresh-button').addEventListener('click', loadData);
   $('matrix-refresh').addEventListener('click', loadData);
+  $('users-refresh').addEventListener('click', loadData);
+  $('user-rows').addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-user-action]'); if (!button) return;
+    const action = button.dataset.userAction;
+    if (action === 'create' || action === 'password') return openSiteUserDialog(action === 'create' ? button.dataset.site : button.dataset.user, action);
+    const account = managedProfiles.find((profile) => profile.user_id === button.dataset.user); if (!account) return;
+    if (action === 'suspend') {
+      const suspend = !account.suspended_at;
+      if (!window.confirm(`${suspend ? 'Tangguhkan' : 'Aktifkan kembali'} login toko ${account.site_code}?`)) return;
+      try { await callUserManager({ action: 'suspend', user_id: account.user_id, suspended: suspend }); showToast(suspend ? 'Login toko ditangguhkan.' : 'Login toko diaktifkan kembali.'); }
+      catch (error) { showToast(`Perubahan gagal: ${error.message}`); }
+    }
+    if (action === 'delete') {
+      if (!window.confirm(`Hapus akun login toko ${account.site_code}? Akun tidak dapat dipulihkan; data tugas toko tetap disimpan.`)) return;
+      try { await callUserManager({ action: 'delete', user_id: account.user_id }); showToast('Akun login toko dihapus.'); }
+      catch (error) { showToast(`Akun gagal dihapus: ${error.message}`); }
+    }
+  });
+  $('close-site-user').addEventListener('click', () => $('site-user-dialog').close());
+  $('cancel-site-user').addEventListener('click', () => $('site-user-dialog').close());
+  $('site-user-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (currentProfile?.role !== 'SUPERADMIN') return;
+    const password = $('site-user-password').value;
+    const body = userDialogMode === 'create'
+      ? { action: 'create', site_code: $('site-user-select').value, password }
+      : { action: 'password', user_id: userDialogTarget, password };
+    try {
+      await callUserManager(body); $('site-user-dialog').close(); $('site-user-form').reset();
+      showToast(userDialogMode === 'create' ? 'Akun login toko dibuat.' : 'Kata sandi berhasil diatur ulang.');
+    } catch (error) { $('site-user-error').textContent = `Gagal menyimpan: ${error.message}`; }
+  });
   $('new-approval').addEventListener('click', () => $('approval-dialog').showModal());
   $('close-approval').addEventListener('click', () => $('approval-dialog').close()); $('cancel-approval').addEventListener('click', () => $('approval-dialog').close());
   $('approval-form').addEventListener('submit', async (event) => { event.preventDefault(); await addApproval($('approval-store').value.trim(), $('approval-requester').value.trim(), $('approval-detail').value.trim(), $('approval-link').value.trim(), $('approval-direction').value); $('approval-form').reset(); $('approval-dialog').close(); });
@@ -182,7 +258,7 @@
   $('approval-search').addEventListener('input', (event) => { approvalSearch = event.target.value.toLowerCase().trim(); renderApprovals(); });
   document.querySelectorAll('[data-view]').forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault(); const view = link.dataset.view;
-    $('helicopter-section').hidden = view !== 'helicopter'; $('task-section').hidden = view !== 'tasks'; $('approval-section').hidden = view !== 'approval';
+    $('helicopter-section').hidden = view !== 'helicopter'; $('task-section').hidden = view !== 'tasks'; $('approval-section').hidden = view !== 'approval'; $('user-section').hidden = view !== 'users' || currentProfile?.role !== 'SUPERADMIN';
     document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('active', item === link));
   }));
   if (db) db.auth.getSession().then(async ({ data }) => { if (data.session) await finishLogin(data.session.user); });
