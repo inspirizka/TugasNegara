@@ -1,5 +1,5 @@
 (() => {
-  const STORE_COUNT = 20;
+  const STORE_COUNT = 15;
   const STATUSES = ['Belum dimulai', 'Sedang berjalan', 'Selesai', 'Tidak ditagih'];
   const config = window.APP_CONFIG || {};
   const supabaseReady = Boolean(config.supabaseUrl && config.supabaseAnonKey && window.supabase);
@@ -15,7 +15,13 @@
   let searchText = '';
   let toastTimer;
 
-  const initialStores = Array.from({ length: STORE_COUNT }, (_, i) => ({ id: `store-${String(i + 1).padStart(2, '0')}`, name: `Toko ${String(i + 1).padStart(2, '0')}` }));
+  const storeSeed = [
+    ['2065', 'ST EG OL CIPUTAT'], ['2116', 'ST EG OL CILEDUG'], ['2130', 'ST EG OL DAAN MOGOT TNG'], ['2176', 'ST EG PANDEGLANG'],
+    ['2189', 'ST EG RANGKASBITUNG'], ['2190', 'ST EG OL BINTARO TANGGERANG'], ['2204', 'ST EG PAMULANG TANGSEL'], ['2233', 'ST EG AHMAD YANI CILEGON'],
+    ['2236', 'ST EG CIPONDOH TANGERANG'], ['2283', 'ST EG SERANG KOTA'], ['2440', 'EIGER Store Cisauk Banten'], ['2455', 'EIGER Store Serang Barat'],
+    ['5074', 'SH EG TANGERANG CITY'], ['5185', 'EIGER Showroom Cilegon Center Mall'], ['7002', 'ST EG SERPONG']
+  ];
+  const initialStores = Array.from({ length: STORE_COUNT }, (_, i) => ({ id: `store-${String(i + 1).padStart(2, '0')}`, site_code: storeSeed[i][0], name: storeSeed[i][1] }));
   const demoTasks = [{ id: 'demo-task', name: 'Pembaruan materi promosi', created_at: new Date().toISOString(), assignments: initialStores.map((s) => ({ store_id: s.id, status: 'Belum dimulai', updated_at: new Date().toISOString(), store: s })) }];
   const demoApprovals = [];
 
@@ -43,7 +49,7 @@
     $('task-tabs').querySelectorAll('[data-task]').forEach((button) => button.addEventListener('click', () => { selectedTask = tasks.find((task) => task.id === button.dataset.task); activeFilter = 'Semua'; render(); }));
     const filtered = assignments.filter((a) => (activeFilter === 'Semua' || a.status === activeFilter) && a.store.name.toLowerCase().includes(searchText));
     $('empty-state').hidden = tasks.length > 0;
-    $('store-rows').innerHTML = filtered.map((a) => `<tr><td><div class="store-name"><span class="store-avatar">${escapeHtml(a.store.name.slice(-2))}</span>${escapeHtml(a.store.name)}</div></td><td><select aria-label="Status ${escapeHtml(a.store.name)}" class="status-select ${slug(a.status)}" data-assignment="${escapeHtml(a.id)}">${STATUSES.map((status) => `<option ${a.status === status ? 'selected' : ''}>${status}</option>`).join('')}</select></td><td class="updated">${formatDate(a.updated_at)}</td><td><button class="row-menu" aria-label="Opsi">···</button></td></tr>`).join('');
+    $('store-rows').innerHTML = filtered.map((a, i) => `<tr><td><div class="store-name"><span class="store-avatar">${String(i + 1).padStart(2, '0')}</span>${a.store.site_code ? `<small class="site-code">${escapeHtml(a.store.site_code)}</small>` : ''}${escapeHtml(a.store.name)}</div></td><td><select aria-label="Status ${escapeHtml(a.store.name)}" class="status-select ${slug(a.status)}" data-assignment="${escapeHtml(a.id)}">${STATUSES.map((status) => `<option ${a.status === status ? 'selected' : ''}>${status}</option>`).join('')}</select></td><td class="updated">${formatDate(a.updated_at)}</td><td><button class="row-menu" aria-label="Opsi">···</button></td></tr>`).join('');
     $('store-rows').querySelectorAll('[data-assignment]').forEach((select) => select.addEventListener('change', () => updateStatus(select.dataset.assignment, select.value)));
     $('showing-count').textContent = `Menampilkan ${filtered.length} dari ${STORE_COUNT} toko`;
     document.querySelectorAll('.filter').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
@@ -59,6 +65,7 @@
   async function loadData() {
     if (!db) {
       tasks = JSON.parse(localStorage.getItem('pantautoko.tasks') || 'null') || demoTasks;
+      tasks.forEach((task) => { task.assignments = (task.assignments || []).filter((a) => initialStores.some((s) => s.id === a.store_id)).map((a) => { a.store = initialStores.find((s) => s.id === a.store_id); return a; }); });
       approvals = JSON.parse(localStorage.getItem('pantautoko.approvals') || '[]') || demoApprovals;
       if (!localStorage.getItem('pantautoko.tasks')) localStorage.setItem('pantautoko.tasks', JSON.stringify(tasks));
       selectedTask = tasks[0] || null; render(); return;

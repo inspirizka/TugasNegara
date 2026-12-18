@@ -4,8 +4,12 @@ create extension if not exists pgcrypto;
 create table if not exists public.stores (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
+  site_code text unique,
   created_at timestamptz not null default now()
 );
+
+alter table public.stores add column if not exists site_code text;
+create unique index if not exists stores_site_code_unique on public.stores (site_code) where site_code is not null;
 
 create table if not exists public.tasks (
   id uuid primary key default gen_random_uuid(),
@@ -51,9 +55,34 @@ alter table public.tasks add column if not exists pic text;
 alter table public.tasks add column if not exists deadline date;
 alter table public.tasks add column if not exists priority text;
 
-insert into public.stores (name)
-select 'Toko ' || lpad(n::text, 2, '0') from generate_series(1, 20) as n
-on conflict (name) do nothing;
+-- Nama dan kode 15 toko yang diberikan.
+update public.stores set name = 'ST EG OL CIPUTAT', site_code = '2065' where name = 'Toko 01';
+update public.stores set name = 'ST EG OL CILEDUG', site_code = '2116' where name = 'Toko 02';
+update public.stores set name = 'ST EG OL DAAN MOGOT TNG', site_code = '2130' where name = 'Toko 03';
+update public.stores set name = 'ST EG PANDEGLANG', site_code = '2176' where name = 'Toko 04';
+update public.stores set name = 'ST EG RANGKASBITUNG', site_code = '2189' where name = 'Toko 05';
+update public.stores set name = 'ST EG OL BINTARO TANGGERANG', site_code = '2190' where name = 'Toko 06';
+update public.stores set name = 'ST EG PAMULANG TANGSEL', site_code = '2204' where name = 'Toko 07';
+update public.stores set name = 'ST EG AHMAD YANI CILEGON', site_code = '2233' where name = 'Toko 08';
+update public.stores set name = 'ST EG CIPONDOH TANGERANG', site_code = '2236' where name = 'Toko 09';
+update public.stores set name = 'ST EG SERANG KOTA', site_code = '2283' where name = 'Toko 10';
+update public.stores set name = 'EIGER Store Cisauk Banten', site_code = '2440' where name = 'Toko 11';
+update public.stores set name = 'EIGER Store Serang Barat', site_code = '2455' where name = 'Toko 12';
+update public.stores set name = 'SH EG TANGERANG CITY', site_code = '5074' where name = 'Toko 13';
+update public.stores set name = 'EIGER Showroom Cilegon Center Mall', site_code = '5185' where name = 'Toko 14';
+update public.stores set name = 'ST EG SERPONG', site_code = '7002' where name = 'Toko 15';
+
+-- Hapus lima placeholder yang tidak digunakan beserta assignment tugasnya.
+delete from public.stores where name in ('Toko 16', 'Toko 17', 'Toko 18', 'Toko 19', 'Toko 20');
+
+insert into public.stores (name, site_code)
+values
+ ('ST EG OL CIPUTAT','2065'), ('ST EG OL CILEDUG','2116'), ('ST EG OL DAAN MOGOT TNG','2130'),
+ ('ST EG PANDEGLANG','2176'), ('ST EG RANGKASBITUNG','2189'), ('ST EG OL BINTARO TANGGERANG','2190'),
+ ('ST EG PAMULANG TANGSEL','2204'), ('ST EG AHMAD YANI CILEGON','2233'), ('ST EG CIPONDOH TANGERANG','2236'),
+ ('ST EG SERANG KOTA','2283'), ('EIGER Store Cisauk Banten','2440'), ('EIGER Store Serang Barat','2455'),
+ ('SH EG TANGERANG CITY','5074'), ('EIGER Showroom Cilegon Center Mall','5185'), ('ST EG SERPONG','7002')
+on conflict (name) do update set site_code = excluded.site_code;
 
 alter table public.stores enable row level security;
 alter table public.tasks enable row level security;

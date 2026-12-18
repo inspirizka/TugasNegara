@@ -9,7 +9,7 @@ Buka `index.html` di browser. Tanpa konfigurasi Supabase, aplikasi berjalan dala
 ## Sambungkan ke Supabase
 
 1. Buat project Supabase, lalu buka **SQL Editor**.
-2. Jalankan isi `schema.sql`. Script membuat tabel toko, tugas (tanggal instruksi, tautan, PIC, deadline, prioritas), status per toko, serta approval (toko/site, pengaju, waktu pengajuan/keputusan, status, tautan, prioritas, dan ringkasan). Tabel toko disiapkan untuk 20 toko.
+2. Jalankan isi `schema.sql`. Script membuat tabel 15 toko, tugas (tanggal instruksi, tautan, PIC, deadline, prioritas), status per toko, serta approval (toko/site, pengaju, waktu pengajuan/keputusan, status, tautan, prioritas, dan ringkasan).
 3. Salin **Project URL** dan **anon/public key** dari pengaturan API project.
 4. Isi nilai `supabaseUrl` dan `supabaseAnonKey` di `config.js`.
 5. Buka `index.html` melalui hosting web. Semua orang yang memakai URL project dan konfigurasi yang sama akan melihat data yang sama.
