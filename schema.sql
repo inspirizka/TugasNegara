@@ -110,7 +110,7 @@ on conflict (user_id) do update set site_code = excluded.site_code, role = exclu
 insert into public.profiles (user_id, site_code, role)
 select u.id, null, 'SUPERADMIN'
 from auth.users u
-where u.email = 'superadmin@pantautoko.invalid'
+where lower(u.email) in ('superadmin@pantautoko.invalid', 'rizka.auliarahman1992@gmail.com')
 on conflict (user_id) do update set site_code = null, role = 'SUPERADMIN';
 
 -- Remove prototype policies so the old public access is fully revoked.
@@ -177,4 +177,5 @@ grant update (status, updated_at) on public.task_assignments to authenticated;
 grant update (status, decided_at) on public.approvals to authenticated;
 
 -- Create Auth users in the Supabase Dashboard, then add their mapping in profiles.
--- IDs use site-2065@pantautoko.invalid; SUPERADMIN uses superadmin@pantautoko.invalid.
+-- IDs use site-2065@pantautoko.invalid; SUPERADMIN accepts the app's code or a mapped email.
+-- The email rizka.auliarahman1992@gmail.com is mapped to SUPERADMIN when that Auth user exists.

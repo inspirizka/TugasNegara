@@ -157,8 +157,12 @@
   $('access-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!db) { $('access-error').textContent = 'Koneksi Supabase belum dikonfigurasi.'; return; }
-    const id = $('site-code-input').value.trim().toUpperCase();
-    const email = id === 'SUPERADMIN' ? 'superadmin@pantautoko.invalid' : `site-${id}@pantautoko.invalid`;
+    const loginId = $('site-code-input').value.trim();
+    const email = loginId.includes('@')
+      ? loginId.toLowerCase()
+      : loginId.toUpperCase() === 'SUPERADMIN'
+        ? 'superadmin@pantautoko.invalid'
+        : `site-${loginId.toUpperCase()}@pantautoko.invalid`;
     const { data, error } = await db.auth.signInWithPassword({ email, password: $('site-password').value });
     if (error) { $('access-error').textContent = 'ID/kata sandi salah atau akun belum disiapkan di Supabase.'; return; }
     await finishLogin(data.user);
