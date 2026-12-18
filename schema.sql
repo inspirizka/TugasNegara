@@ -9,7 +9,8 @@ create table if not exists public.stores (
 );
 
 alter table public.stores add column if not exists site_code text;
-create unique index if not exists stores_site_code_unique on public.stores (site_code) where site_code is not null;
+drop index if exists public.stores_site_code_unique;
+create unique index stores_site_code_unique on public.stores (site_code);
 
 create table if not exists public.tasks (
   id uuid primary key default gen_random_uuid(),
@@ -89,16 +90,91 @@ alter table public.tasks enable row level security;
 alter table public.task_assignments enable row level security;
 alter table public.approvals enable row level security;
 
--- Kebijakan ini membuat aplikasi bisa dipakai dengan anon key tanpa login.
--- Gunakan hanya untuk data yang memang boleh diakses tim melalui URL aplikasi.
-drop policy if exists "public prototype stores" on public.stores;
-create policy "public prototype stores" on public.stores for all to anon using (true) with check (true);
-drop policy if exists "public prototype tasks" on public.tasks;
-create policy "public prototype tasks" on public.tasks for all to anon using (true) with check (true);
-drop policy if exists "public prototype assignments" on public.task_assignments;
-create policy "public prototype assignments" on public.task_assignments for all to anon using (true) with check (true);
-drop policy if exists "public prototype approvals" on public.approvals;
-create policy "public prototype approvals" on public.approvals for all to anon using (true) with check (true);
+-- Profiles link Supabase Auth users to one store or the SUPERADMIN role.
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  site_code text unique references public.stores(site_code),
+  role text not null check (role in ('STORE', 'SUPERADMIN')),
+  created_at timestamptz not null default now(),
+  check ((role = 'SUPERADMIN' and site_code is null) or (role = 'STORE' and site_code is not null))
+);
+alter table public.profiles enable row level security;
 
-grant usage on schema public to anon;
-grant select, insert, update, delete on public.stores, public.tasks, public.task_assignments, public.approvals to anon;
+-- Automatically connect Auth accounts after they have been created in the dashboard.
+insert into public.profiles (user_id, site_code, role)
+select u.id, s.site_code, 'STORE'
+from auth.users u
+join public.stores s on u.email = 'site-' || s.site_code || '@pantautoko.invalid'
+on conflict (user_id) do update set site_code = excluded.site_code, role = excluded.role;
+
+insert into public.profiles (user_id, site_code, role)
+select u.id, null, 'SUPERADMIN'
+from auth.users u
+where u.email = 'superadmin@pantautoko.invalid'
+on conflict (user_id) do update set site_code = null, role = 'SUPERADMIN';
+
+-- Remove prototype policies so the old public access is fully revoked.
+do $$
+declare p record;
+begin
+  for p in
+    select schemaname, tablename, policyname from pg_policies
+    where schemaname = 'public'
+      and tablename in ('stores', 'tasks', 'task_assignments', 'approvals', 'profiles')
+  loop
+    execute format('drop policy if exists %I on %I.%I', p.policyname, p.schemaname, p.tablename);
+  end loop;
+end $$;
+
+create or replace function public.current_site_code()
+returns text language sql stable security definer set search_path = ''
+as $$ select p.site_code from public.profiles p where p.user_id = (select auth.uid()) limit 1 $$;
+
+create or replace function public.is_superadmin()
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.profiles p where p.user_id = (select auth.uid()) and p.role = 'SUPERADMIN') $$;
+
+revoke all on function public.current_site_code() from public, anon;
+revoke all on function public.is_superadmin() from public, anon;
+grant execute on function public.current_site_code() to authenticated;
+grant execute on function public.is_superadmin() to authenticated;
+
+create policy "profile reads self" on public.profiles for select to authenticated
+  using (user_id = (select auth.uid()));
+-- Helicopter view: all signed-in store users may read store names and task statuses.
+-- The write policy below still restricts each store to its own assignment.
+create policy "authenticated reads all stores" on public.stores for select to authenticated
+  using (true);
+create policy "authenticated reads all tasks" on public.tasks for select to authenticated
+  using (true);
+create policy "superadmin creates tasks" on public.tasks for insert to authenticated
+  with check ((select public.is_superadmin()));
+create policy "authenticated reads task progress" on public.task_assignments for select to authenticated
+  using (true);
+create policy "superadmin creates assignments" on public.task_assignments for insert to authenticated
+  with check ((select public.is_superadmin()));
+create policy "updates own assignment or superadmin" on public.task_assignments for update to authenticated
+  using ((select public.is_superadmin()) or store_id in (
+    select s.id from public.stores s where s.site_code = (select public.current_site_code())
+  ))
+  with check ((select public.is_superadmin()) or store_id in (
+    select s.id from public.stores s where s.site_code = (select public.current_site_code())
+  ));
+create policy "approvals own or superadmin" on public.approvals for select to authenticated
+  using (site_code = (select public.current_site_code()) or (select public.is_superadmin()));
+create policy "store requests approval" on public.approvals for insert to authenticated
+  with check ((select public.is_superadmin()) or
+    (site_code = (select public.current_site_code()) and direction = 'Masuk'));
+create policy "superadmin decides approval" on public.approvals for update to authenticated
+  using ((select public.is_superadmin())) with check ((select public.is_superadmin()));
+
+-- Remove anonymous access; authenticated users get only the operations above.
+revoke all on public.profiles, public.stores, public.tasks, public.task_assignments, public.approvals from anon, authenticated;
+grant usage on schema public to authenticated;
+grant select on public.profiles, public.stores, public.tasks, public.task_assignments, public.approvals to authenticated;
+grant insert on public.tasks, public.task_assignments, public.approvals to authenticated;
+grant update (status, updated_at) on public.task_assignments to authenticated;
+grant update (status, decided_at) on public.approvals to authenticated;
+
+-- Create Auth users in the Supabase Dashboard, then add their mapping in profiles.
+-- IDs use site-2065@pantautoko.invalid; SUPERADMIN uses superadmin@pantautoko.invalid.
