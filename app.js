@@ -57,11 +57,10 @@
     const orderedStores = [...stores].sort((a, b) => Number(a.site_code) - Number(b.site_code));
     $('user-rows').innerHTML = orderedStores.map((store) => {
       const account = managedProfiles.find((profile) => profile.site_code === store.site_code && profile.role === 'STORE');
-      const email = account?.email || `site-${store.site_code}@pantautoko.invalid`;
       const actions = !account
         ? `<button class="outline-button" data-user-action="create" data-site="${escapeHtml(store.site_code)}">＋ Buat login</button>`
         : `<div class="user-actions"><button class="outline-button" data-user-action="password" data-user="${escapeHtml(account.user_id)}">Atur sandi</button><button class="outline-button" data-user-action="suspend" data-user="${escapeHtml(account.user_id)}">${account.suspended_at ? 'Aktifkan' : 'Suspend'}</button><button class="outline-button danger-button" data-user-action="delete" data-user="${escapeHtml(account.user_id)}">Hapus</button></div>`;
-      return `<tr><td>${escapeHtml(store.site_code)}</td><td>${escapeHtml(store.name)}</td><td>${escapeHtml(email)}</td><td><span class="account-state ${!account ? 'missing' : account.suspended_at ? 'suspended' : 'active'}">${!account ? 'Belum dibuat' : account.suspended_at ? 'Ditangguhkan' : 'Aktif'}</span></td><td>${actions}</td></tr>`;
+      return `<tr><td>${escapeHtml(store.site_code)}</td><td>${escapeHtml(store.name)}</td><td><span class="account-state ${!account ? 'missing' : account.suspended_at ? 'suspended' : 'active'}">${!account ? 'Belum dibuat' : account.suspended_at ? 'Ditangguhkan' : 'Aktif'}</span></td><td class="updated">${account?.password_updated_at ? formatDate(account.password_updated_at) : '—'}</td><td>${actions}</td></tr>`;
     }).join('');
     $('user-account-count').textContent = `${managedProfiles.filter((profile) => profile.role === 'STORE').length} dari ${orderedStores.length} akun toko terdaftar`;
   }
@@ -98,10 +97,10 @@
   }
   function escapeHtml(value) { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; }
   async function loadData() {
-    if (!db || !currentProfile) return;
+    if (!db || !currentProfile) return false;
     try {
       const profilesQuery = currentProfile.role === 'SUPERADMIN'
-        ? db.from('profiles').select('user_id, email, site_code, role, suspended_at').eq('role', 'STORE')
+        ? db.functions.invoke('manage-site-user', { body: { action: 'list' } }).then(({ data, error }) => ({ data: data?.accounts || [], error }))
         : Promise.resolve({ data: [], error: null });
       const [{ data: storeRows, error: storeError }, { data: taskRows, error: taskError }, { data: approvalRows, error: approvalError }, { data: profileRows, error: profileError }] = await Promise.all([db.from('stores').select('*').order('site_code'), db.from('tasks').select('*').order('created_at', { ascending: false }), db.from('approvals').select('*').order('requested_at', { ascending: false }), profilesQuery]);
       if (storeError) throw storeError; if (taskError) throw taskError;
@@ -114,7 +113,8 @@
       managedProfiles = profileRows || [];
       tasks = taskRows.map((task) => ({ ...task, assignments: (assignments || []).filter((a) => a.task_id === task.id) }));
       approvals = approvalRows || []; selectedTask = tasks[0] || null; render();
-    } catch (error) { showToast(`Gagal memuat data: ${error.message}`); }
+      return true;
+    } catch (error) { showToast(`Gagal memuat data: ${error.message}`); return false; }
   }
   async function addTask(name) {
     if (currentProfile?.role !== 'SUPERADMIN') return showToast('Hanya SUPERADMIN yang dapat membuat tugas.');
@@ -175,7 +175,7 @@
     if (currentProfile?.role !== 'SUPERADMIN') return showToast('Menu ini hanya untuk SUPERADMIN.');
     const { error } = await db.functions.invoke('manage-site-user', { body });
     if (error) throw error;
-    await loadData();
+    if (!await loadData()) throw new Error('Aksi server selesai, tetapi daftar gagal diperbarui. Klik Segarkan dan periksa pesan error.');
   }
 
   function openDashboard() {
@@ -202,11 +202,19 @@
     event.preventDefault();
     if (!db) { $('access-error').textContent = 'Koneksi Supabase belum dikonfigurasi.'; return; }
     const loginId = $('site-code-input').value.trim();
-    const email = loginId.includes('@')
-      ? loginId.toLowerCase()
-      : loginId.toUpperCase() === 'SUPERADMIN'
-        ? 'superadmin@pantautoko.invalid'
-        : `site-${loginId.toUpperCase()}@pantautoko.invalid`;
+    let email;
+    if (loginId.includes('@')) {
+      email = loginId.toLowerCase();
+      if (!['rizka.auliarahman1992@gmail.com', 'superadmin@pantautoko.invalid'].includes(email)) {
+        $('access-error').textContent = 'Akun toko masuk dengan kode site, misalnya 2065. Email hanya untuk SUPERADMIN.'; return;
+      }
+    } else if (loginId.toUpperCase() === 'SUPERADMIN') {
+      email = 'superadmin@pantautoko.invalid';
+    } else if (/^\d{3,8}$/.test(loginId)) {
+      email = `site-${loginId}@pantautoko.invalid`;
+    } else {
+      $('access-error').textContent = 'Masukkan kode site angka untuk toko, atau email SUPERADMIN.'; return;
+    }
     const { data, error } = await db.auth.signInWithPassword({ email, password: $('site-password').value });
     if (error) { $('access-error').textContent = 'ID/kata sandi salah atau akun belum disiapkan di Supabase.'; return; }
     await finishLogin(data.user);

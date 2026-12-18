@@ -17,8 +17,8 @@
       <a class="brand gate-brand" href="#" aria-label="Pantau Toko"><span class="brand-mark">P</span><span>Pantau<span class="brand-light">Toko</span></span></a>
       <div class="eyebrow"><span class="live-dot"></span> AKSES TOKO</div>
       <h1>Masuk ke PantauToko</h1>
-      <p>Masuk dengan kode site toko, SUPERADMIN, atau email lengkap Anda.</p>
-      <form id="access-form"><label class="field-label" for="site-code-input">ID site / email</label><input class="text-input site-code-input" id="site-code-input" autocomplete="username" placeholder="Contoh: 2065 atau email@contoh.com" maxlength="254" required /><label class="field-label spaced" for="site-password">Kata sandi</label><input class="text-input site-code-input" id="site-password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required /><p class="access-error" id="access-error" aria-live="polite"></p><button class="primary-button gate-submit" type="submit">Masuk ke dashboard</button></form>
+      <p>Untuk toko, masukkan kode site saja. SUPERADMIN dapat masuk dengan email.</p>
+      <form id="access-form"><label class="field-label" for="site-code-input">Kode site / email SUPERADMIN</label><input class="text-input site-code-input" id="site-code-input" autocomplete="username" placeholder="Contoh: 2065 atau email SUPERADMIN" maxlength="254" required /><label class="field-label spaced" for="site-password">Kata sandi</label><input class="text-input site-code-input" id="site-password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required /><p class="access-error" id="access-error" aria-live="polite"></p><button class="primary-button gate-submit" type="submit">Masuk ke dashboard</button></form>
     </div>
     <div class="gate-foot">PantauToko · Akses pemantauan toko</div>
   </section>
@@ -59,7 +59,7 @@
 
       <section class="task-panel users-panel" id="user-section" hidden>
         <div class="panel-heading"><div><div class="eyebrow muted">KHUSUS SUPERADMIN</div><h2>Akun login toko</h2><p>Buat akun dan atur ulang sandi. Sandi yang sudah tersimpan tidak ditampilkan.</p></div><button class="outline-button" id="users-refresh">↻ <span>Segarkan</span></button></div>
-        <div class="table-wrap"><table><thead><tr><th>KODE SITE</th><th>NAMA TOKO</th><th>EMAIL LOGIN</th><th>AKSES</th><th>KELOLA</th></tr></thead><tbody id="user-rows"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>KODE SITE / ID LOGIN</th><th>NAMA TOKO</th><th>AKSES</th><th>SANDI DIATUR</th><th>KELOLA</th></tr></thead><tbody id="user-rows"></tbody></table></div>
         <div class="table-footer"><span id="user-account-count">0 akun</span><span>Hanya SUPERADMIN yang dapat mengelola akses</span></div>
       </section>
 
