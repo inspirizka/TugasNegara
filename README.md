@@ -2,6 +2,8 @@
 
 Aplikasi web ringan untuk memantau kumpulan tugas toko dan pengajuan approval, mengikuti kolom pada workbook `Link Branch.xlsx`. Ringkasan menghitung total tugas dan jumlah status pengerjaan pada seluruh toko.
 
+Sebelum dashboard dibuka, pengguna diminta memasukkan salah satu dari 15 kode site yang terdaftar. Akses diingat selama tab browser terbuka.
+
 ## Jalankan sebagai demo
 
 Buka `index.html` di browser. Tanpa konfigurasi Supabase, aplikasi berjalan dalam mode demo dan menyimpan perubahan di browser tersebut saja.
@@ -26,3 +28,5 @@ Menu **Approval** mencatat pengajuan dari toko dan memungkinkan status diubah ke
 4. Buka URL Pages yang diberikan GitHub.
 
 File `config.js` berisi kunci publik Supabase. Repository publik berarti URL dan kunci tersebut dapat dilihat siapa saja; perlindungan data tetap bergantung pada kebijakan Row Level Security di Supabase.
+
+Form kode site ini merupakan penghalang tampilan sederhana di browser. Karena kode validasi berada pada JavaScript situs publik, ini bukan pengamanan data yang kuat. Untuk membatasi data per toko secara aman, diperlukan login/server-side validation dan kebijakan akses database per toko.

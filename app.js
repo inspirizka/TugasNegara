@@ -121,7 +121,21 @@
   function persistDemo() { if (!db) localStorage.setItem('pantautoko.tasks', JSON.stringify(tasks)); }
   function openDialog() { $('task-dialog').showModal(); $('task-name').focus(); }
 
+  const validSiteCodes = new Set(storeSeed.map(([code]) => code));
+  function openDashboard() {
+    $('access-gate').hidden = true;
+    $('app-shell').hidden = false;
+    loadData();
+  }
   $('today').textContent = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  $('access-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const code = $('site-code-input').value.trim();
+    if (!validSiteCodes.has(code)) { $('access-error').textContent = 'Kode site tidak dikenali. Periksa kembali kode toko Anda.'; return; }
+    sessionStorage.setItem('pantautoko.siteAccess', code);
+    $('access-error').textContent = '';
+    openDashboard();
+  });
   $('new-task').addEventListener('click', openDialog); $('mobile-new').addEventListener('click', openDialog); $('empty-create').addEventListener('click', openDialog);
   $('close-dialog').addEventListener('click', () => $('task-dialog').close()); $('cancel-dialog').addEventListener('click', () => $('task-dialog').close());
   $('task-form').addEventListener('submit', async (event) => { event.preventDefault(); const name = $('task-name').value.trim(); if (!name) return; await addTask(name); $('task-form').reset(); $('task-dialog').close(); });
@@ -134,5 +148,5 @@
   $('approval-filters').addEventListener('click', (event) => { const button = event.target.closest('[data-filter], [data-direction]'); if (button) { if (button.dataset.filter) { approvalFilter = button.dataset.filter; approvalDirection = 'Semua'; } else { approvalDirection = button.dataset.direction; approvalFilter = 'Semua'; } renderApprovals(); $('approval-filters').querySelectorAll('.filter').forEach((b) => b.classList.toggle('active', b === button)); } });
   $('approval-search').addEventListener('input', (event) => { approvalSearch = event.target.value.toLowerCase().trim(); renderApprovals(); });
   document.querySelectorAll('[data-view]').forEach((link) => link.addEventListener('click', (event) => { event.preventDefault(); const approval = link.dataset.view === 'approval'; $('approval-section').hidden = !approval; document.querySelector('.task-panel:not(.approval-panel)').hidden = approval; document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('active', item === link)); }));
-  loadData();
+  if (validSiteCodes.has(sessionStorage.getItem('pantautoko.siteAccess') || '')) openDashboard();
 })();

@@ -12,7 +12,17 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <div class="app-shell">
+  <section class="access-gate" id="access-gate">
+    <div class="gate-card">
+      <a class="brand gate-brand" href="#" aria-label="Pantau Toko"><span class="brand-mark">P</span><span>Pantau<span class="brand-light">Toko</span></span></a>
+      <div class="eyebrow"><span class="live-dot"></span> AKSES TOKO</div>
+      <h1>Masukkan kode site</h1>
+      <p>Gunakan kode angka site toko Anda untuk membuka pemantauan tugas.</p>
+      <form id="access-form"><label class="field-label" for="site-code-input">Kode site</label><input class="text-input site-code-input" id="site-code-input" inputmode="numeric" autocomplete="one-time-code" placeholder="Contoh: 2065" maxlength="4" required /><p class="access-error" id="access-error" aria-live="polite"></p><button class="primary-button gate-submit" type="submit">Masuk ke dashboard</button></form>
+    </div>
+    <div class="gate-foot">PantauToko · Akses pemantauan toko</div>
+  </section>
+  <div class="app-shell" id="app-shell" hidden>
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="Pantau Toko beranda"><span class="brand-mark">P</span><span>Pantau<span class="brand-light">Toko</span></span></a>
       <div class="side-label">MENU</div>
